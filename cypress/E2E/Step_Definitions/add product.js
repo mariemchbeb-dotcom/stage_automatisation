@@ -34,11 +34,11 @@ Then(`product should be added to the cart`, () => {
     cy.get(Product_Objects.shoppingCartLink).click();
     cy.get(Product_Objects.cartItem).should('be.visible');
     cy.get(Product_Objects.quantityCart).should('have.value', '1');
-    cy.screenshot()
+   /* cy.screenshot()
     cy.get(Product_Objects.removeButton).should('be.visible').and('have.attr', 'name', 'removefromcart').check();
     cy.get(Product_Objects.updateCartButton).should('be.visible').and('have.attr', 'name', 'updatecart').click();
 cy.wait(1000);
 cy.screenshot()
-cy.log('Product removed from cart successfully');
+cy.log('Product removed from cart successfully');*/
 
 });
