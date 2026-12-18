@@ -64,6 +64,7 @@ Given('I am logged in via API using authentication cookie', () => {
 
     // 7. Vérifier que la page est chargée
     cy.get('body').should('be.visible')
+    cy.clearCart()
 
 })
 

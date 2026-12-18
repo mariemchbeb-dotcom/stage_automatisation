@@ -7,7 +7,15 @@
     "sharp": "^0.35.5"
   },
   "cypress-cucumber-preprocessor": {
-    "stepDefinitions": "cypress/E2E/Step_Definitions/**/*.{js,mjs,ts,tsx}"
+    "stepDefinitions": "cypress/E2E/Step_Definitions/**/*.{js,mjs,ts,tsx}",
+    "json": {
+      "enabled": true,
+      "output": "cypress/reports/json/cucumber-report.json"
+    },
+    "html": {
+      "enabled": true,
+      "output": "cypress/reports/html_reports/cucumber-report.html"
+    }
   },
   "dependencies": {
     "cheerio": "^1.2.0",

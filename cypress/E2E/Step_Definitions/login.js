@@ -24,4 +24,5 @@ When('I enter valid credentials', () => {
 Then('I should be Logged In', () => {
     // [Then] Describes the expected outcome or result of the scenario.
     cy.get(login_objects.Home_header).should('be.visible').should('contain.text', 'Log out').should('contain.text', login_objects.login_email);
+    cy.clearCart()
 });

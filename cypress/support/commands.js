@@ -23,3 +23,16 @@
 //
 // -- This will overwrite an existing command --
 // Cypress.Commands.overwrite('visit', (originalFn, url, options) => { ... })
+
+Cypress.Commands.add('clearCart', () => {
+    cy.visit('https://demowebshop.tricentis.com/cart')
+
+    cy.get('body').then(($body) => {
+        const removeButtons = $body.find('input[name="removefromcart"]')
+
+        if (removeButtons.length) {
+            cy.wrap(removeButtons).check({ force: true })
+            cy.get('input[name="updatecart"]').should('be.visible').click()
+        }
+    })
+})

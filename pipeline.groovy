@@ -54,6 +54,14 @@ pipeline {
     post {
         always {
             archiveArtifacts artifacts: 'cypress/screenshots/**/*, cypress/reports/**/*', allowEmptyArchive: true
+            publishHTML(target: [
+                allowMissing: true,
+                alwaysLinkToLastBuild: true,
+                keepAll: true,
+                reportDir: 'cypress/reports/html_reports',
+                reportFiles: 'cucumber-report.html',
+                reportName: 'Cypress Cucumber HTML Report'
+            ])
         }
     }
 }

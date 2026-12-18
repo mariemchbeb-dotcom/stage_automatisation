@@ -1,0 +1,50 @@
+[
+  {
+    "description": "",
+    "elements": [
+      {
+        "description": "",
+        "id": "footer;verify-footer-navigation-elements",
+        "keyword": "Scenario",
+        "line": 3,
+        "name": "Verify footer navigation elements",
+        "steps": [
+          {
+            "result": {
+              "status": "passed",
+              "duration": 2359000000
+            },
+            "arguments": [],
+            "keyword": "Given ",
+            "line": 4,
+            "name": "I navigate to the VS Code website",
+            "match": {
+              "location": "not available:0"
+            }
+          },
+          {
+            "result": {
+              "status": "passed",
+              "duration": 250000000
+            },
+            "arguments": [],
+            "keyword": "Then ",
+            "line": 5,
+            "name": "Footer Navigation elements should be visible",
+            "match": {
+              "location": "not available:0"
+            }
+          }
+        ],
+        "tags": [],
+        "type": "scenario"
+      }
+    ],
+    "id": "footer",
+    "line": 1,
+    "keyword": "Feature",
+    "name": "footer",
+    "tags": [],
+    "uri": "cypress\\E2E\\Features\\footer.feature"
+  }
+]
