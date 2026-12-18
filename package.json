@@ -4,18 +4,13 @@
     "@bahmutov/cypress-esbuild-preprocessor": "^2.2.8",
     "cypress": "^16.1.1",
     "esbuild": "^0.28.2",
+    "mochawesome": "^8.1.1",
+    "mochawesome-merge": "^5.1.1",
+    "mochawesome-report-generator": "^6.3.2",
     "sharp": "^0.35.5"
   },
   "cypress-cucumber-preprocessor": {
-    "stepDefinitions": "cypress/E2E/Step_Definitions/**/*.{js,mjs,ts,tsx}",
-    "json": {
-      "enabled": true,
-      "output": "cypress/reports/json/cucumber-report.json"
-    },
-    "html": {
-      "enabled": true,
-      "output": "cypress/reports/html_reports/cucumber-report.html"
-    }
+    "stepDefinitions": "cypress/E2E/Step_Definitions/**/*.{js,mjs,ts,tsx}"
   },
   "dependencies": {
     "cheerio": "^1.2.0",

@@ -37,17 +37,28 @@ pipeline {
         stage('Create Reports Directories') {
             steps{
                 bat '''
-                if not exist "cypress\\reports\\json" mkdir "cypress\\reports\\json"
+                if not exist "cypress\\reports\\mochawesome" mkdir "cypress\\reports\\mochawesome"
                 if not exist "cypress\\reports\\html_reports" mkdir "cypress\\reports\\html_reports"
-
+                if exist "cypress\\reports\\mochawesome" del /q "cypress\\reports\\mochawesome\\*.json"
                 '''
             }
         }
         stage('Run Cypress Tests') {
             steps {
                 echo 'Running Cypress Tests in headless mode'
-            
-                bat 'npx cypress run --headless --browser chrome'
+                script {
+                    def cypressStatus = bat(
+                        returnStatus: true,
+                        script: 'npx cypress run --headless --browser chrome'
+                    )
+
+                    bat 'npx mochawesome-merge "cypress/reports/mochawesome/*.json" -o "cypress\\reports\\mochawesome\\merged.json"'
+                    bat 'npx marge "cypress\\reports\\mochawesome\\merged.json" --reportDir "cypress\\reports\\html_reports" --reportFilename "mochawesome-report"'
+
+                    if (cypressStatus != 0) {
+                        error("Cypress tests failed with exit code ${cypressStatus}")
+                    }
+                }
             }
         }
     }
@@ -59,8 +70,8 @@ pipeline {
                 alwaysLinkToLastBuild: true,
                 keepAll: true,
                 reportDir: 'cypress/reports/html_reports',
-                reportFiles: 'cucumber-report.html',
-                reportName: 'Cypress Cucumber HTML Report'
+                reportFiles: 'mochawesome-report.html',
+                reportName: 'Mochawesome HTML Report'
             ])
         }
     }

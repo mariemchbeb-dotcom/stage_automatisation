@@ -648,6 +648,14 @@ async function createExcel(breeds) {
 // =====================================================
 
 module.exports = defineConfig({
+  reporter: "mochawesome",
+  reporterOptions: {
+    reportDir: "cypress/reports/mochawesome",
+    reportFilename: "[name]",
+    overwrite: false,
+    html: false,
+    json: true,
+  },
   e2e: {
     // Adapter à l'emplacement réel de tes fichiers .feature
     specPattern: "cypress/E2E/**/*.feature",
