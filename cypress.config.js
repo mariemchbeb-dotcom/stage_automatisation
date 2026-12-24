@@ -644,25 +644,34 @@ async function createExcel(breeds) {
 }
 
 // =====================================================
-// CYPRESS + CUCUMBER CONFIGURATION
+// CYPRESS + CUCUMBER + MOCHawesome CONFIGURATION
 // =====================================================
 
 module.exports = defineConfig({
+
+  // Mochawesome Reporter
   reporter: "mochawesome",
+
   reporterOptions: {
     reportDir: "cypress/reports/mochawesome",
     reportFilename: "[name]",
     overwrite: false,
     html: false,
     json: true,
+    timestamp: "mmddyyyy_HHMMss",
   },
+
   e2e: {
-    // Adapter à l'emplacement réel de tes fichiers .feature
+
+    // Cucumber feature files
     specPattern: "cypress/E2E/**/*.feature",
 
     async setupNodeEvents(on, config) {
+
+      // Cucumber Preprocessor
       await addCucumberPreprocessorPlugin(on, config);
 
+      // Esbuild Bundler
       on(
         "file:preprocessor",
         createBundler({
@@ -672,7 +681,9 @@ module.exports = defineConfig({
         })
       );
 
+      // Custom Tasks
       on("task", {
+
         getRelatedBreeds(breeds) {
           return getRelatedBreeds(breeds);
         },
@@ -680,15 +691,19 @@ module.exports = defineConfig({
         createExcel(breeds) {
           return createExcel(breeds);
         },
+
       });
 
       return config;
     },
 
+    // Timeouts
     taskTimeout: 1800000,
     defaultCommandTimeout: 30000,
     requestTimeout: 60000,
     responseTimeout: 60000,
     pageLoadTimeout: 120000,
+
   },
+
 });

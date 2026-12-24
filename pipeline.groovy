@@ -1,78 +1,147 @@
+
 pipeline {
     agent any
 
     environment {
         NODE_HOME = 'C:\\Program Files\\nodejs'
         PATH = "${env.PATH};${NODE_HOME}"
+        CYPRESS_EXIT = '0'
     }
 
     stages {
+
         stage('Verify Environment') {
             steps {
-                echo 'Verifying Env Setup'
+                echo 'Verifying Environment'
+
                 bat 'node -v'
                 bat 'npm -v'
                 bat 'git --version'
             }
         }
-        stage ('Checkout Code') {
+
+        stage('Checkout Code') {
             steps {
-                echo 'Cheking out code from Github ..'
+                echo 'Checking out code from Github'
+
                 checkout([
                     $class: 'GitSCM',
                     branches: [[name: '*/main']],
                     userRemoteConfigs: [[
-                        url: 'https://github.com/mariemchbeb-dotcom/stage_automatisation',
-                        credentialsId: 'G31'
+                        url: 'https://github.com/Estou-maker/Stage_automatisation_G31.git',
+                        credentialsId: 'autog31'
                     ]]
                 ])
             }
         }
+
         stage('Install Dependencies') {
             steps {
-                echo 'Installing project dependencies'
+                echo 'Installing Project Dependencies'
                 bat 'npm install'
             }
         }
+
         stage('Create Reports Directories') {
-            steps{
+            steps {
                 bat '''
                 if not exist "cypress\\reports\\mochawesome" mkdir "cypress\\reports\\mochawesome"
                 if not exist "cypress\\reports\\html_reports" mkdir "cypress\\reports\\html_reports"
-                if exist "cypress\\reports\\mochawesome" del /q "cypress\\reports\\mochawesome\\*.json"
+
+                del /q "cypress\\reports\\mochawesome\\*.json" 2>nul
+                del /q "cypress\\reports\\html_reports\\*.html" 2>nul
+                del /q "cypress\\reports\\merged-report.json" 2>nul
                 '''
             }
         }
+
         stage('Run Cypress Tests') {
             steps {
-                echo 'Running Cypress Tests in headless mode'
+                echo 'Running Cypress Tests'
+
                 script {
-                    def cypressStatus = bat(
-                        returnStatus: true,
-                        script: 'npx cypress run --headless --browser chrome'
+                    def result = bat(
+                        script: 'npx cypress run --headless --browser chrome',
+                        returnStatus: true
                     )
 
-                    bat 'npx mochawesome-merge "cypress/reports/mochawesome/*.json" -o "cypress\\reports\\mochawesome\\merged.json"'
-                    bat 'npx marge "cypress\\reports\\mochawesome\\merged.json" --reportDir "cypress\\reports\\html_reports" --reportFilename "mochawesome-report"'
+                    env.CYPRESS_EXIT = result.toString()
 
-                    if (cypressStatus != 0) {
-                        error("Cypress tests failed with exit code ${cypressStatus}")
-                    }
+                    echo "Cypress exit code: ${env.CYPRESS_EXIT}"
                 }
             }
         }
-    }
-    post {
-        always {
-            powershell '''
-            if (Test-Path 'cypress\\reports\\html_reports\\mochawesome-report.html') {
-                Compress-Archive `
-                    -Path 'cypress\\reports\\html_reports\\mochawesome-report.html', 'cypress\\reports\\html_reports\\assets' `
-                    -DestinationPath 'cypress\\reports\\mochawesome-report.zip' `
-                    -Force
+
+        stage('Generate HTML Report') {
+            steps {
+                echo 'Generating Mochawesome HTML Report'
+
+                bat '''
+                echo Checking JSON reports...
+
+                dir /b "cypress\\reports\\mochawesome\\*.json" >nul 2>&1
+
+                if errorlevel 1 (
+                    echo ERROR: No Mochawesome JSON files found!
+                    exit /b 1
+                )
+
+                echo Merging JSON reports...
+
+                call npx mochawesome-merge "cypress/reports/mochawesome/*.json" > "cypress/reports/merged-report.json"
+
+                if errorlevel 1 (
+                    echo ERROR: Mochawesome merge failed!
+                    exit /b 1
+                )
+
+                echo Generating HTML report...
+
+                call npx marge "cypress/reports/merged-report.json" --reportDir "cypress/reports/html_reports" --reportFilename "index"
+
+                if errorlevel 1 (
+                    echo ERROR: HTML report generation failed!
+                    exit /b 1
+                )
+
+                if not exist "cypress\\reports\\html_reports\\index.html" (
+                    echo ERROR: index.html not found!
+                    exit /b 1
+                )
+
+                echo HTML report generated successfully!
+
+                dir "cypress\\reports\\html_reports"
+                '''
             }
-            '''
-            archiveArtifacts artifacts: 'cypress/screenshots/**/*, cypress/reports/**/*', allowEmptyArchive: true
+        }
+
+    }
+
+    post {
+
+        always {
+            echo 'Publishing Mochawesome Report'
+
+            publishHTML(target: [
+                reportDir: 'cypress/reports/html_reports',
+                reportFiles: 'index.html',
+                reportName: 'Cypress Mochawesome Report',
+                keepAll: true,
+                alwaysLinkToLastBuild: true,
+                allowMissing: true
+            ])
+
+            archiveArtifacts(
+                artifacts: 'cypress/reports/**/*',
+                allowEmptyArchive: true
+            )
+
+            script {
+                if (env.CYPRESS_EXIT != '0' && currentBuild.currentResult == 'SUCCESS') {
+                    currentBuild.result = 'UNSTABLE'
+                }
+            }
         }
     }
 }
