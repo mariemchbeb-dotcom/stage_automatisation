@@ -64,15 +64,15 @@ pipeline {
     }
     post {
         always {
+            powershell '''
+            if (Test-Path 'cypress\\reports\\html_reports\\mochawesome-report.html') {
+                Compress-Archive `
+                    -Path 'cypress\\reports\\html_reports\\mochawesome-report.html', 'cypress\\reports\\html_reports\\assets' `
+                    -DestinationPath 'cypress\\reports\\mochawesome-report.zip' `
+                    -Force
+            }
+            '''
             archiveArtifacts artifacts: 'cypress/screenshots/**/*, cypress/reports/**/*', allowEmptyArchive: true
-            publishHTML(target: [
-                allowMissing: true,
-                alwaysLinkToLastBuild: true,
-                keepAll: true,
-                reportDir: 'cypress/reports/html_reports',
-                reportFiles: 'mochawesome-report.html',
-                reportName: 'Mochawesome HTML Report'
-            ])
         }
     }
 }
