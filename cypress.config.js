@@ -653,7 +653,7 @@ module.exports = defineConfig({
   reporter: "mochawesome",
 
   reporterOptions: {
-    reportDir: "cypress/reports/mochawesome",
+    reportDir: "cypress/reports/json",
     reportFilename: "[name]",
     overwrite: false,
     html: false,

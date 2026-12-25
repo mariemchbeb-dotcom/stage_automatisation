@@ -2,146 +2,209 @@
 pipeline {
     agent any
 
+    options {
+        timestamps()
+    }
+
     environment {
-        NODE_HOME = 'C:\\Program Files\\nodejs'
-        PATH = "${env.PATH};${NODE_HOME}"
         CYPRESS_EXIT = '0'
     }
 
     stages {
 
-        stage('Verify Environment') {
+        stage('Checkout') {
             steps {
-                echo 'Verifying Environment'
+                echo 'Downloading project from GitHub...'
 
-                bat 'node -v'
-                bat 'npm -v'
-                bat 'git --version'
-            }
-        }
-
-        stage('Checkout Code') {
-            steps {
-                echo 'Checking out code from Github'
-
-                checkout([
-                    $class: 'GitSCM',
-                    branches: [[name: '*/main']],
-                    userRemoteConfigs: [[
-                        url: 'https://github.com/Estou-maker/Stage_automatisation_G31.git',
-                        credentialsId: 'autog31'
-                    ]]
-                ])
+                // Dépôt public : pas besoin de credentialsId.
+                git branch: 'main',
+                    url: 'https://github.com/Estou-maker/Stage_automatisation_G31.git'
             }
         }
 
         stage('Install Dependencies') {
             steps {
-                echo 'Installing Project Dependencies'
-                bat 'npm install'
+                echo 'Installing dependencies...'
+
+                bat '''
+                    call npm install
+                    if errorlevel 1 exit /b 1
+
+                    call npm list mochawesome
+                    if errorlevel 1 exit /b 1
+
+                    call npm list mochawesome-merge
+                    if errorlevel 1 exit /b 1
+
+                    call npm list mochawesome-report-generator
+                    if errorlevel 1 exit /b 1
+                '''
             }
         }
 
-        stage('Create Reports Directories') {
+        stage('Clean Previous Reports') {
             steps {
-                bat '''
-                if not exist "cypress\\reports\\mochawesome" mkdir "cypress\\reports\\mochawesome"
-                if not exist "cypress\\reports\\html_reports" mkdir "cypress\\reports\\html_reports"
+                echo 'Cleaning old reports...'
 
-                del /q "cypress\\reports\\mochawesome\\*.json" 2>nul
-                del /q "cypress\\reports\\html_reports\\*.html" 2>nul
-                del /q "cypress\\reports\\merged-report.json" 2>nul
+                bat '''
+                    if exist "cypress\\reports\\json" (
+                        rmdir /s /q "cypress\\reports\\json"
+                    )
+
+                    if exist "cypress\\reports\\html_reports" (
+                        rmdir /s /q "cypress\\reports\\html_reports"
+                    )
+
+                    if exist "cypress\\reports\\merged-report.json" (
+                        del /q "cypress\\reports\\merged-report.json"
+                    )
+
+                    mkdir "cypress\\reports\\json"
+                    mkdir "cypress\\reports\\html_reports"
                 '''
             }
         }
 
         stage('Run Cypress Tests') {
             steps {
-                echo 'Running Cypress Tests'
-
                 script {
                     def result = bat(
-                        script: 'npx cypress run --headless --browser chrome',
-                        returnStatus: true
+                        returnStatus: true,
+                        script: '''
+                            echo Starting Cypress tests...
+
+                            call npx cypress run --headless --browser chrome
+
+                            set "TEST_EXIT=%ERRORLEVEL%"
+
+                            echo.
+                            echo ===== CYPRESS EXIT CODE =====
+                            echo %TEST_EXIT%
+
+                            echo.
+                            echo ===== MOCHawesome JSON FILES =====
+
+                            dir /s /b "cypress\\reports\\json\\*.json"
+
+                            exit /b %TEST_EXIT%
+                        '''
                     )
 
                     env.CYPRESS_EXIT = result.toString()
 
                     echo "Cypress exit code: ${env.CYPRESS_EXIT}"
+
+                    if (result != 0) {
+                        echo 'Some Cypress tests failed. Continuing to generate the report.'
+                    }
                 }
             }
         }
 
         stage('Generate HTML Report') {
             steps {
-                echo 'Generating Mochawesome HTML Report'
+                script {
+                    def jsonFiles = bat(
+                        returnStatus: true,
+                        script: '''
+                            if exist "cypress\\reports\\json\\*.json" (
+                                exit /b 0
+                            ) else (
+                                exit /b 1
+                            )
+                        '''
+                    )
 
-                bat '''
-                echo Checking JSON reports...
+                    if (jsonFiles == 0) {
 
-                dir /b "cypress\\reports\\mochawesome\\*.json" >nul 2>&1
+                        echo 'Mochawesome JSON files found. Generating HTML report...'
 
-                if errorlevel 1 (
-                    echo ERROR: No Mochawesome JSON files found!
-                    exit /b 1
-                )
+                        try {
+                            bat '''
+                                echo ===== MERGING JSON FILES =====
 
-                echo Merging JSON reports...
+                                call npx mochawesome-merge "cypress/reports/json/*.json" > "cypress/reports/merged-report.json"
 
-                call npx mochawesome-merge "cypress/reports/mochawesome/*.json" > "cypress/reports/merged-report.json"
+                                if errorlevel 1 exit /b 1
 
-                if errorlevel 1 (
-                    echo ERROR: Mochawesome merge failed!
-                    exit /b 1
-                )
+                                echo ===== VALIDATING MERGED JSON =====
 
-                echo Generating HTML report...
+                                node -e "JSON.parse(require('fs').readFileSync('cypress/reports/merged-report.json','utf8')); console.log('JSON is valid')"
 
-                call npx marge "cypress/reports/merged-report.json" --reportDir "cypress/reports/html_reports" --reportFilename "index"
+                                if errorlevel 1 exit /b 1
 
-                if errorlevel 1 (
-                    echo ERROR: HTML report generation failed!
-                    exit /b 1
-                )
+                                echo ===== GENERATING HTML =====
 
-                if not exist "cypress\\reports\\html_reports\\index.html" (
-                    echo ERROR: index.html not found!
-                    exit /b 1
-                )
+                                call npx marge "cypress/reports/merged-report.json" --reportDir "cypress/reports/html_reports" --reportFilename "index"
 
-                echo HTML report generated successfully!
+                                if errorlevel 1 exit /b 1
 
-                dir "cypress\\reports\\html_reports"
-                '''
+                                echo ===== HTML REPORT CONTENTS =====
+
+                                dir "cypress\\reports\\html_reports"
+                            '''
+
+                            echo 'HTML report generated successfully.'
+
+                        } catch (Exception e) {
+                            echo "HTML report generation failed: ${e.getMessage()}"
+                            currentBuild.result = 'UNSTABLE'
+                        }
+
+                    } else {
+                        echo 'ERROR: No Mochawesome JSON files found.'
+                        echo 'Check the Cypress reporter configuration and console output.'
+                        currentBuild.result = 'UNSTABLE'
+                    }
+                }
             }
         }
 
+        stage('Publish HTML Report') {
+            steps {
+                script {
+                    if (fileExists('cypress/reports/html_reports/index.html')) {
+
+                        publishHTML(target: [
+                            allowMissing: false,
+                            alwaysLinkToLastBuild: true,
+                            keepAll: true,
+                            reportDir: 'cypress/reports/html_reports',
+                            reportFiles: 'index.html',
+                            reportName: 'Mochawesome HTML Report'
+                        ])
+
+                        echo 'Mochawesome report published successfully!'
+
+                    } else {
+                        echo 'HTML report not found. Nothing to publish.'
+                    }
+                }
+            }
+        }
     }
 
     post {
-
         always {
-            echo 'Publishing Mochawesome Report'
-
-            publishHTML(target: [
-                reportDir: 'cypress/reports/html_reports',
-                reportFiles: 'index.html',
-                reportName: 'Cypress Mochawesome Report',
-                keepAll: true,
-                alwaysLinkToLastBuild: true,
-                allowMissing: true
-            ])
-
             archiveArtifacts(
                 artifacts: 'cypress/reports/**/*',
                 allowEmptyArchive: true
             )
 
             script {
-                if (env.CYPRESS_EXIT != '0' && currentBuild.currentResult == 'SUCCESS') {
-                    currentBuild.result = 'UNSTABLE'
+                if (env.CYPRESS_EXIT != '0') {
+                    currentBuild.result = 'FAILURE'
+                    echo 'Some Cypress tests failed.'
                 }
             }
+        }
+
+        success {
+            echo 'Pipeline completed successfully!'
+        }
+
+        failure {
+            echo 'Pipeline failed. Please check the console output.'
         }
     }
 }

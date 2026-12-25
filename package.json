@@ -15,5 +15,9 @@
   "dependencies": {
     "cheerio": "^1.2.0",
     "exceljs": "^4.4.0"
+  },
+  "allowScripts": {
+    "cypress@16.1.1": true,
+    "esbuild@0.28.2": true
   }
 }
